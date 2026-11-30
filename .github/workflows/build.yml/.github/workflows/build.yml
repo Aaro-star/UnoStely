@@ -1,0 +1,46 @@
+name: Build UnoStely APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Instalar Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Extraer ZIP
+        run: |
+          mkdir -p source
+          find . -maxdepth 1 -iname '*.zip' -print -exec unzip -o {} -d source \;
+
+      - name: Buscar proyecto Android
+        run: |
+          find source -type f \( -name "settings.gradle" -o -name "settings.gradle.kts" \)
+
+      - name: Compilar APK
+        run: |
+          cd source
+          PROJECT=$(find . -name "gradlew" -type f | head -n 1)
+          if [ -z "$PROJECT" ]; then
+            echo "No se encontró Gradle Wrapper."
+            exit 1
+          fi
+          ROOT=$(dirname "$PROJECT")
+          cd "$ROOT"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Guardar APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: UnoStely-APK
+          path: source/**/build/outputs/apk/debug/*.apk
