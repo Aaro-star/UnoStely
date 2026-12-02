@@ -1,50 +1,31 @@
-name: Crear APK UnoStely
-
+name: Build APK
 on:
+  push:
   workflow_dispatch:
-
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Descargar repositorio
-        uses: actions/checkout@v4
-
-      - name: Instalar Java
-        uses: actions/setup-java@v4
+      - uses: actions/checkout@v4
+      - name: Descomprimir si el proyecto se subió como ZIP
+        run: |
+          for z in *.zip; do [ -f "$z" ] && unzip -oq "$z"; done || true
+      - name: Localizar el proyecto
+        run: |
+          S=$(find . \( -name settings.gradle.kts -o -name settings.gradle \) | head -n 1)
+          if [ -z "$S" ]; then echo "No se encontró el proyecto"; exit 1; fi
+          echo "PROJECT_DIR=$(dirname "$S")" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
-
-      - name: Preparar Gradle
-        uses: gradle/actions/setup-gradle@v4
-
-      - name: Descomprimir proyecto
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y unzip
-          mkdir -p appsrc
-          unzip -q -o UnoStyle.zip -d appsrc
-
-      - name: Compilar APK
-        run: |
-          GRADLEW=$(find appsrc -type f -name gradlew -print -quit)
-
-          if [ -z "$GRADLEW" ]; then
-            echo "No se encontró gradlew dentro del ZIP."
-            exit 1
-          fi
-
-          APP_DIR=$(dirname "$GRADLEW")
-          cd "$APP_DIR"
-          chmod +x gradlew
-          ./gradlew assembleDebug
-
-      - name: Guardar APK
-        uses: actions/upload-artifact@v4
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          name: UnoStely-APK
-          path: appsrc/**/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
- 
+          gradle-version: 8.7
+      - name: Compilar APK
+        run: gradle assembleDebug --no-daemon
+        working-directory: ${{ env.PROJECT_DIR }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UnoStyle-apk
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
